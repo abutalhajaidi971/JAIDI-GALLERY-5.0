@@ -1,0 +1,101 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.jaidigallery.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.jaidigallery.app"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+        multiDexEnabled true
+        vectorDrawables.useSupportLibrary = true
+
+        // Include all Android CPU architectures so native .so libraries (ML Kit, TIFF) never throw UnsatisfiedLinkError
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
+        }
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+            shrinkResources false
+            debuggable true
+        }
+        release {
+            // Keep minification & resource shrinking disabled to prevent stripping reflection/JNI decoders & OCR models
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    packaging {
+        jniLibs {
+            // Extract native .so libraries cleanly on install to prevent UnsatisfiedLinkError on older & custom ROM devices
+            useLegacyPackaging = true
+            pickFirsts += ['**/libc++_shared.so', '**/libfbjni.so']
+        }
+        resources {
+            excludes += [
+                '/META-INF/{AL2.0,LGPL2.1}',
+                'META-INF/LICENSE*',
+                'META-INF/NOTICE*',
+                'META-INF/DEPENDENCIES',
+                'META-INF/*.kotlin_module'
+            ]
+        }
+    }
+}
+
+dependencies {
+    // Core AndroidX & UI
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.biometric:biometric:1.1.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
+
+    // Video Engine (Media3 ExoPlayer - MP4, MKV, WebM, MOV, 3GP, M4V, MPEG-TS)
+    implementation 'androidx.media3:media3-common:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-ui:1.4.1'
+
+    // Offline Image & Video Frame Engines (Coil 2.7.0 + SVG + GIF/WebP + Video + TIFF + EXIF)
+    implementation 'io.coil-kt:coil:2.7.0'
+    implementation 'io.coil-kt:coil-gif:2.7.0'
+    implementation 'io.coil-kt:coil-svg:2.7.0'
+    implementation 'com.caverock:androidsvg-aar:1.4'
+    implementation 'io.coil-kt:coil-video:2.7.0'
+    implementation 'com.davemorrissey.labs:subsampling-scale-image-view-androidx:3.10.0'
+    implementation 'androidx.exifinterface:exifinterface:1.3.7'
+    implementation 'io.github.beyka:Android-TiffBitmapFactory:0.9.9.1'
+
+    // 100% Bundled Offline OCR (zero internet download required after APK install)
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+}

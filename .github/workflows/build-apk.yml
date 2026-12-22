@@ -1,0 +1,145 @@
+name: Build JAIDI GALLERY APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: "-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Auto-detect & prepare Android project
+        id: locate
+        shell: bash
+        run: |
+          set -euo pipefail
+          # If a raw ZIP was uploaded instead of extracted files, unzip automatically
+          if [ ! -f "settings.gradle" ] && ls *.zip >/dev/null 2>&1; then
+            ZIP_FILE=$(ls *.zip | head -n 1)
+            echo "Extracting uploaded ZIP: $ZIP_FILE"
+            unzip -qo "$ZIP_FILE" -d _jaidi_extracted
+          fi
+
+          # If pushed directly from AI Studio web workspace, build dist/ and copy into Android assets
+          if [ -f "package.json" ] && [ -f "scripts/prepare-android-assets.mjs" ]; then
+            echo "Building web assets for Android WebView..."
+            npm install --no-audit --no-fund
+            npm run build
+            node scripts/prepare-android-assets.mjs
+          fi
+
+          # Locate settings.gradle anywhere up to 4 levels deep
+          SETTINGS=$(find . -maxdepth 4 -name "settings.gradle" -not -path "*/node_modules/*" | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: settings.gradle not found in repository!"
+            find . -maxdepth 3 -not -path "*/.git/*" -not -path "*/node_modules/*"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "Detected Gradle root: $PROJECT_DIR"
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Ensure Android SDK API 35 & Build Tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -name "sdkmanager" 2>/dev/null | head -n 1 || true)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            if [ ! -d "$SDK_DIR/platforms/android-35" ] || [ ! -d "$SDK_DIR/build-tools/35.0.0" ]; then
+              "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+            fi
+          fi
+          test -d "$SDK_DIR/platforms/android-35" || { echo "ERROR: Android API 35 platform missing!"; exit 1; }
+          echo "Android SDK API 35 ready at $SDK_DIR"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+          validate-wrappers: false
+          dependency-graph: disabled
+
+      - name: Ensure Gradle Wrapper exists (fixes missing gradle-wrapper.jar in ZIP exports)
+        working-directory: ${{ steps.locate.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f "./gradlew" ] || [ ! -f "./gradle/wrapper/gradle-wrapper.jar" ]; then
+            echo "Generating Gradle 8.7 wrapper..."
+            gradle wrapper --gradle-version 8.7 --distribution-type bin --no-daemon
+          fi
+          chmod +x ./gradlew
+          ./gradlew --version --no-daemon
+
+      - name: Clean & Build Universal Debug APK
+        working-directory: ${{ steps.locate.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew clean assembleDebug --no-daemon --stacktrace 2>&1 | tee gradle-build.log || {
+            echo "=== EXACT ERROR SUMMARY ==="
+            grep -nE "FAILURE:|What went wrong|> |Caused by:|error:|ERROR:|^e: |AAPT:" gradle-build.log | tail -n 60 || tail -n 80 gradle-build.log
+            exit 1
+          }
+
+      - name: Verify Generated Universal APK Integrity
+        working-directory: ${{ steps.locate.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH=$(find app/build/outputs/apk/debug -maxdepth 1 -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ] || [ ! -s "$APK_PATH" ]; then
+            echo "ERROR: APK output missing or empty!"
+            exit 1
+          fi
+          APK_SIZE=$(stat -c%s "$APK_PATH")
+          echo "APK Path: $APK_PATH"
+          echo "APK Size: $APK_SIZE bytes"
+          sha256sum "$APK_PATH"
+          if [ "$APK_SIZE" -lt 1048576 ]; then
+            echo "ERROR: APK is unexpectedly small ($APK_SIZE bytes)!"
+            exit 1
+          fi
+          unzip -l "$APK_PATH" | grep -E "classes\.dex|AndroidManifest\.xml|assets/www/index\.html" >/dev/null
+          echo "Native ABI folders included in APK:"
+          unzip -l "$APK_PATH" | grep -oE "lib/[^/]+/" | sort -u || true
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JAIDI-GALLERY-v1.0-debug-apk
+          path: ${{ steps.locate.outputs.project_dir }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Build Log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-build-log
+          path: ${{ steps.locate.outputs.project_dir }}/gradle-build.log
+          if-no-files-found: ignore
+          retention-days: 7

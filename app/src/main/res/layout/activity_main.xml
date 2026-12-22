@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <WebView
+        android:id="@+id/webview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:overScrollMode="never"
+        android:scrollbars="none" />
+
+    <!-- Native 2-Second Splash Screen Overlay (Pure AMOLED #000000) -->
+    <FrameLayout
+        android:id="@+id/splash_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:clickable="true"
+        android:focusable="true">
+
+        <!-- Center: Logo-Only with Crisp Internal Light-Sweep Shine (no outer glow, no title text) -->
+        <FrameLayout
+            android:id="@+id/splash_center_group"
+            android:layout_width="140dp"
+            android:layout_height="140dp"
+            android:layout_gravity="center">
+
+            <!-- Rounded center app logo card with clipped shimmer sweep strictly inside -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/splash_logo_card"
+                android:layout_width="104dp"
+                android:layout_height="104dp"
+                android:layout_gravity="center"
+                android:alpha="0"
+                android:scaleX="0.82"
+                android:scaleY="0.82"
+                app:cardBackgroundColor="#000000"
+                app:cardCornerRadius="26dp"
+                app:cardElevation="0dp"
+                app:strokeColor="#2A2A2A"
+                app:strokeWidth="1dp">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
+
+                    <ImageView
+                        android:id="@+id/splash_app_logo"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/app_name"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/jaidi_gallery_logo" />
+
+                    <!-- Hardware-accelerated diagonal light sweep sparkle overlay -->
+                    <View
+                        android:id="@+id/splash_shimmer_view"
+                        android:layout_width="76dp"
+                        android:layout_height="190dp"
+                        android:layout_gravity="center"
+                        android:alpha="0"
+                        android:background="@drawable/splash_logo_shimmer"
+                        android:rotation="22" />
+                </FrameLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
+
+        <!-- Bottom Center: Untouched JAIDI LABS Company Mark -->
+        <ImageView
+            android:id="@+id/splash_company_logo"
+            android:layout_width="112dp"
+            android:layout_height="112dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="40dp"
+            android:adjustViewBounds="true"
+            android:alpha="0"
+            android:contentDescription="JAIDI LABS"
+            android:scaleType="fitCenter"
+            android:src="@drawable/jaidi_labs_logo" />
+
+    </FrameLayout>
+
+</FrameLayout>

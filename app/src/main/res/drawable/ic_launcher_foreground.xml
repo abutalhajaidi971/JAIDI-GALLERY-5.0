@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Pure white circular sun (matches JAIDI GALLERY logo) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M62,27 A9.5,9.5 0 1,0 62,46 A9.5,9.5 0 1,0 62,27 Z" />
+
+    <!-- Twin rounded blue mountains (matches JAIDI GALLERY logo) -->
+    <path
+        android:fillColor="#4486F4"
+        android:pathData="M30,78 C24.5,78 21.5,73.5 23.8,68.8 L34.8,48.5 C37.2,44.2 43.2,44.2 45.6,48.5 L52.5,60.2 L58.2,52.8 C60.7,49.5 65.8,49.5 68.3,52.8 L78.8,68.8 C81.3,73.4 78.2,78 72.8,78 Z" />
+
+</vector>
